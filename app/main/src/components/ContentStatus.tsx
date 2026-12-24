@@ -46,7 +46,7 @@ export default function ContentStatus() {
 
 	// ── Clipboard share ──────────────────────────────────────────────────────
 	async function shareClipboard() {
-		let text: string | null = null
+		let text: string | null
 		try {
 			text = await readText()
 		} catch {

@@ -35,7 +35,7 @@ export default function SideMenu() {
 				<p className="text-xs mt-2 pb-3 px-3">
 					{visibility === 'Visible' && (
 						<span>
-							Nearby devices can share files with you, but you'll always be notified and
+							Nearby devices can share files with you, but you&apos;ll always be notified and
 							have to approve each transfer before receiving it.
 						</span>
 					)}
@@ -113,7 +113,7 @@ export default function SideMenu() {
 
 				<p className="text-xs mt-3">
 					Make sure both devices are unlocked, close together, and have bluetooth turned
-					on. Device you're sharing with needs Quick Share turned on and visible to you.
+					on. Device you&apos;re sharing with needs Quick Share turned on and visible to you.
 				</p>
 			</div>
 

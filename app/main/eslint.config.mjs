@@ -20,13 +20,13 @@ export default [
 	pluginJs.configs.recommended,
 	...tseslint.configs.recommended,
 	// react-hooks v7: configs.recommended is a full flat-config object
-	pluginReactHooks.configs.recommended,
+	pluginReactHooks.configs.flat.recommended,
 	{
 		plugins: {
 			react: pluginReact,
 		},
 		settings: {
-			react: { version: 'detect' },
+			react: { version: '19' },
 		},
 		rules: {
 			...pluginReact.configs.recommended.rules,

@@ -81,9 +81,7 @@ async fn main() -> Result<(), anyhow::Error> {
             init_default(app.app_handle());
 
             // Initialize system Tray
-            let name = MenuItemBuilder::new("Fero")
-                .enabled(false)
-                .build(app)?;
+            let name = MenuItemBuilder::new("Fero").enabled(false).build(app)?;
             let show = MenuItemBuilder::with_id("show", "Show").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
             let menu = MenuBuilder::new(app)

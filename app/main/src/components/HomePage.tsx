@@ -85,10 +85,8 @@ export default function HomePage() {
 			await getDownloadPath()
 
 			// Notification permission
-			let permissionGranted = await isPermissionGranted()
-			if (!permissionGranted) {
-				const permission = await requestPermission()
-				permissionGranted = permission === 'granted'
+			if (!(await isPermissionGranted())) {
+				await requestPermission()
 			}
 
 			// ── Event: channel message ────────────────────────────────────────

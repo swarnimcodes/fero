@@ -389,7 +389,7 @@ impl ServiceDaemon {
     fn run(mut zc: Zeroconf, receiver: Receiver<Command>) -> Option<Command> {
         // Add the daemon's signal socket to the poller.
         let signal_event_key = usize::MAX - 1; // avoid to overlap with zc.poll_ids
-        // Safety: signal_sock lives as long as the poller (both fields of Zeroconf).
+                                               // Safety: signal_sock lives as long as the poller (both fields of Zeroconf).
         if let Err(e) = unsafe {
             zc.poller
                 .add(&zc.signal_sock, polling::Event::readable(signal_event_key))
@@ -402,8 +402,7 @@ impl ServiceDaemon {
         for (ip, if_sock) in zc.intf_socks.iter() {
             let key = Zeroconf::add_poll_impl(&mut zc.poll_ids, &mut zc.poll_id_count, *ip);
             // Safety: if_sock.sock lives as long as the poller (both owned by Zeroconf).
-            if let Err(e) = unsafe { zc.poller.add(&if_sock.sock, polling::Event::readable(key)) }
-            {
+            if let Err(e) = unsafe { zc.poller.add(&if_sock.sock, polling::Event::readable(key)) } {
                 error!("add socket of {:?} to poller: {}", ip, e);
                 return None;
             }
