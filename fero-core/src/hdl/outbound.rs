@@ -872,92 +872,94 @@ impl OutboundRequest {
                         self.disconnection().await?;
                     }
                     OutboundPayload::Files(_) => {
-                let ids: Vec<i64> = self.state.transferred_files.keys().cloned().collect();
-                info!("We are sending: {:?}", ids);
-                let mut ids_iter = ids.into_iter();
-                // Loop through all files
-                loop {
-                    let current = match ids_iter.next() {
-                        Some(i) => i,
-                        None => {
-                            info!("All files have been transferred");
-                            self.update_state(
-                                |e| {
-                                    e.state = State::Finished;
-                                },
-                                true,
-                            )
-                            .await;
-                            self.disconnection().await?;
-                            // Breaking instead of NotAnError to allow peacefull termination
-                            break;
-                        }
-                    };
-
-                    // Loop until we reached end of file
-                    loop {
-                        // Workaround to limit scope of the immutable borrow on self
-                        let (curr_state, buffer, bytes_read) = {
-                            let curr_state = match self.state.transferred_files.get(&current) {
-                                Some(s) => s,
-                                None => break,
+                        let ids: Vec<i64> = self.state.transferred_files.keys().cloned().collect();
+                        info!("We are sending: {:?}", ids);
+                        let mut ids_iter = ids.into_iter();
+                        // Loop through all files
+                        loop {
+                            let current = match ids_iter.next() {
+                                Some(i) => i,
+                                None => {
+                                    info!("All files have been transferred");
+                                    self.update_state(
+                                        |e| {
+                                            e.state = State::Finished;
+                                        },
+                                        true,
+                                    )
+                                    .await;
+                                    self.disconnection().await?;
+                                    // Breaking instead of NotAnError to allow peacefull termination
+                                    break;
+                                }
                             };
 
-                            info!("> Currently sending {:?}", curr_state.file_url);
-                            if curr_state.bytes_transferred == curr_state.total_size {
-                                debug!("File {current} finished");
-                                self.update_state(
-                                    |e| {
-                                        e.transferred_files.remove(&current);
-                                    },
-                                    false,
-                                )
-                                .await;
-                                break;
-                            }
+                            // Loop until we reached end of file
+                            loop {
+                                // Workaround to limit scope of the immutable borrow on self
+                                let (curr_state, buffer, bytes_read) = {
+                                    let curr_state =
+                                        match self.state.transferred_files.get(&current) {
+                                            Some(s) => s,
+                                            None => break,
+                                        };
 
-                            if curr_state.file.is_none() {
-                                warn!("File {current} is none");
-                                break;
-                            }
+                                    info!("> Currently sending {:?}", curr_state.file_url);
+                                    if curr_state.bytes_transferred == curr_state.total_size {
+                                        debug!("File {current} finished");
+                                        self.update_state(
+                                            |e| {
+                                                e.transferred_files.remove(&current);
+                                            },
+                                            false,
+                                        )
+                                        .await;
+                                        break;
+                                    }
 
-                            let mut buffer = vec![0u8; 512 * 1024];
-                            let bytes_read = curr_state.file.as_ref().unwrap().read(&mut buffer)?;
+                                    if curr_state.file.is_none() {
+                                        warn!("File {current} is none");
+                                        break;
+                                    }
 
-                            (
-                                InternalFileInfo {
-                                    payload_id: curr_state.payload_id,
-                                    file_url: curr_state.file_url.clone(),
-                                    bytes_transferred: curr_state.bytes_transferred,
-                                    total_size: curr_state.total_size,
-                                    file: None,
-                                },
-                                buffer,
-                                bytes_read,
-                            )
-                        };
+                                    let mut buffer = vec![0u8; 512 * 1024];
+                                    let bytes_read =
+                                        curr_state.file.as_ref().unwrap().read(&mut buffer)?;
 
-                        let sending_buffer = buffer[..bytes_read].to_vec();
-                        info!(
+                                    (
+                                        InternalFileInfo {
+                                            payload_id: curr_state.payload_id,
+                                            file_url: curr_state.file_url.clone(),
+                                            bytes_transferred: curr_state.bytes_transferred,
+                                            total_size: curr_state.total_size,
+                                            file: None,
+                                        },
+                                        buffer,
+                                        bytes_read,
+                                    )
+                                };
+
+                                let sending_buffer = buffer[..bytes_read].to_vec();
+                                info!(
                             "> File ready: {bytes_read} bytes && {} && left to send: {} with current offset: {}",
                             sending_buffer.len(),
                             curr_state.total_size - curr_state.bytes_transferred,
 							curr_state.bytes_transferred
                         );
 
-                        let payload_header = PayloadHeader {
-                            id: Some(current),
-                            r#type: Some(payload_header::PayloadType::File.into()),
-                            total_size: Some(curr_state.total_size),
-                            is_sensitive: Some(false),
-                            file_name: curr_state
-                                .file_url
-                                .file_name()
-                                .map(|name| name.to_string_lossy().into_owned()),
-                            ..Default::default()
-                        };
+                                let payload_header = PayloadHeader {
+                                    id: Some(current),
+                                    r#type: Some(payload_header::PayloadType::File.into()),
+                                    total_size: Some(curr_state.total_size),
+                                    is_sensitive: Some(false),
+                                    file_name: curr_state
+                                        .file_url
+                                        .file_name()
+                                        .map(|name| name.to_string_lossy().into_owned()),
+                                    ..Default::default()
+                                };
 
-                        let wrapper = location_nearby_connections::OfflineFrame {
+                                let wrapper = location_nearby_connections::OfflineFrame {
 							version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
 							v1: Some(location_nearby_connections::V1Frame {
 								r#type: Some(
@@ -977,31 +979,32 @@ impl OutboundRequest {
 							}),
 						};
 
-                        self.encrypt_and_send(&wrapper).await?;
-                        self.update_state(
-                            |e| {
-                                if let Some(mu) = e.transferred_files.get_mut(&current) {
-                                    mu.bytes_transferred += bytes_read as i64;
-                                }
+                                self.encrypt_and_send(&wrapper).await?;
+                                self.update_state(
+                                    |e| {
+                                        if let Some(mu) = e.transferred_files.get_mut(&current) {
+                                            mu.bytes_transferred += bytes_read as i64;
+                                        }
 
-                                if let Some(tmd) = e.transfer_metadata.as_mut() {
-                                    tmd.ack_bytes += bytes_read as u64;
-                                }
-                            },
-                            true,
-                        )
-                        .await;
+                                        if let Some(tmd) = e.transfer_metadata.as_mut() {
+                                            tmd.ack_bytes += bytes_read as u64;
+                                        }
+                                    },
+                                    true,
+                                )
+                                .await;
 
-                        // If we just sent the last bytes of the file, mark it as finished
-                        if curr_state.bytes_transferred + bytes_read as i64 == curr_state.total_size
-                        {
-                            debug!(
-                                "File {current} finished, curr offset: {} over total: {}",
-                                curr_state.bytes_transferred + bytes_read as i64,
-                                curr_state.total_size
-                            );
+                                // If we just sent the last bytes of the file, mark it as finished
+                                if curr_state.bytes_transferred + bytes_read as i64
+                                    == curr_state.total_size
+                                {
+                                    debug!(
+                                        "File {current} finished, curr offset: {} over total: {}",
+                                        curr_state.bytes_transferred + bytes_read as i64,
+                                        curr_state.total_size
+                                    );
 
-                            let wrapper = location_nearby_connections::OfflineFrame {
+                                    let wrapper = location_nearby_connections::OfflineFrame {
 								version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
 								v1: Some(location_nearby_connections::V1Frame {
 									r#type: Some(
@@ -1021,11 +1024,11 @@ impl OutboundRequest {
 								}),
 							};
 
-                            self.encrypt_and_send(&wrapper).await?;
-                            break;
+                                    self.encrypt_and_send(&wrapper).await?;
+                                    break;
+                                }
+                            }
                         }
-                    }
-                }
                     } // close Files arm
                 } // close match self.payload
             }
